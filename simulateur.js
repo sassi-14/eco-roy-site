@@ -598,7 +598,7 @@
   }
 
   /** Tableau prix − CEE = signature − MPR = final (HTML) */
-  /** Choix « chantier vitrine » du visiteur (profils bleus) : panneau + photos contre un reste à charge de 1 €. */
+  /** Choix « chantier vitrine » du visiteur (profils bleus, + jaunes et violets dès le 01/01/2027) : panneau + photos contre un reste à charge de 1 €. */
   var vitrine = false;
   document.addEventListener("change", function (e) {
     if (!e.target || !e.target.classList || !e.target.classList.contains("chk-vitrine")) return;
@@ -611,7 +611,9 @@
 
   function blocAides(a, prixTTC, libellePrix, sousPrix) {
     var reserve = "sous réserve d'éligibilité, de la visite technique et de l'instruction des dossiers";
-    var bleu = a.connu && a.couleur === "bleu" && a.racSignature > 1;
+    // Chantier vitrine : profils bleus ; jaunes et violets aussi à partir du 1er janvier 2027 (décision Sassi, 11/12/2026).
+    var couleursVitrine = (new Date() >= new Date(2027, 0, 1)) ? ["bleu", "jaune", "violet"] : ["bleu"];
+    var bleu = a.connu && couleursVitrine.indexOf(a.couleur) !== -1 && a.racSignature > 1;
     var h = '<div class="bloc-aides"><h3>Votre reste à charge</h3>';
     if (a.connu) h += '<p>Toutes les aides auxquelles vous avez droit sont <strong>déduites de votre projet</strong> : vous n\'avez rien à avancer. Nous montons tout le dossier pour vous.</p>';
     h += '<dl class="devis">';
@@ -624,7 +626,7 @@
     if (bleu) {
       h += '<div class="encadre encadre-vert mt-2"><label class="vitrine-choix"><input type="checkbox" class="chk-vitrine"' + (vitrine ? ' checked' : '') + '> <span><strong>Je deviens chantier vitrine Eco Roy :</strong> j\'accepte un panneau Eco Roy devant ma maison pendant les travaux et les mois qui suivent, et j\'autorise Eco Roy à utiliser les photos de mon chantier pour sa communication.</span></label>' +
         '<p class="vitrine-ok mb-0 mt-2"' + (vitrine ? '' : ' hidden') + '><strong>Votre reste à charge passe à 1 €.</strong> Nous montons votre dossier complet et vous le signez le jour de l\'installation.</p>' +
-        '<p class="mention mb-0 mt-2">Offre réservée aux foyers aux revenus très modestes, en nombre limité, après visite technique. La remise figure sur votre devis.</p></div>';
+        '<p class="mention mb-0 mt-2">' + (couleursVitrine.length > 1 ? 'Offre réservée aux foyers aux revenus très modestes, modestes et intermédiaires' : 'Offre réservée aux foyers aux revenus très modestes') + ', en nombre limité, après visite technique. La remise figure sur votre devis.</p></div>';
     }
     if (!a.connu) h += '<p class="mention mt-2 mb-0">Sans votre profil de revenus, les aides seront calculées par votre conseiller et déduites de ce prix.</p>';
     h += '<p class="mention mt-2 mb-0">Estimation indicative, ' + reserve + '.</p></div>';
