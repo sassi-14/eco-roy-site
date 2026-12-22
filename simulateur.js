@@ -612,7 +612,9 @@
   function blocAides(a, prixTTC, libellePrix, sousPrix) {
     var reserve = "sous réserve d'éligibilité, de la visite technique et de l'instruction des dossiers";
     // Chantier vitrine : profils bleus ; jaunes et violets aussi à partir du 1er janvier 2027 (décision Sassi, 11/12/2026).
-    var couleursVitrine = (new Date() >= new Date(2027, 0, 1)) ? ["bleu", "jaune", "violet"] : ["bleu"];
+    // Coupe-circuit (Site, 22/12/2026) : l'ouverture 2027 attend l'avis du Juridique. Passer à true seulement après son OK.
+    var VITRINE_2027_VALIDEE = false;
+    var couleursVitrine = (VITRINE_2027_VALIDEE && new Date() >= new Date(2027, 0, 1)) ? ["bleu", "jaune", "violet"] : ["bleu"];
     var bleu = a.connu && couleursVitrine.indexOf(a.couleur) !== -1 && a.racSignature > 1;
     var h = '<div class="bloc-aides"><h3>Votre reste à charge</h3>';
     if (a.connu) h += '<p>Toutes les aides auxquelles vous avez droit sont <strong>déduites de votre projet</strong> : vous n\'avez rien à avancer. Nous montons tout le dossier pour vous.</p>';
