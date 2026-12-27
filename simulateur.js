@@ -15,14 +15,21 @@
     // et déduite directement du devis (€, par profil MaPrimeRénov').
     cee: { bleu: 5800, jaune: 4000, violet: 4000, rose: 4000 }, ceeBleuSansMPR: 7500,
     // Calcul réel de la prime CEE selon la fiche BAR-TH-171 (PAC air/eau) + Coup de pouce chauffage.
-    // Prime = forfait (Etas) × facteur surface × facteur zone × 5 (Coup de pouce) × prix du MWh cumac payé par notre délégataire.
+    // Volume = forfait (Etas) × facteur surface × facteur zone, puis Coup de pouce (coefficient + volume en plus, selon les revenus).
+    // Prime = volume × prix du MWh cumac payé par notre délégataire.
     ceeFiche: {
       forfait: { maison: { std: 90900, haut: 109200 }, appartement: { std: 48700, haut: 58900 } }, // kWh cumac ; haut = Etas ≥ 140 %
       surface: { maison: [[70, 0.5], [90, 0.7], [Infinity, 1]], appartement: [[35, 0.5], [60, 0.7], [Infinity, 1]] },
       zone: { H1: 1.2, H2: 1, H3: 0.7 },
-      coupDePouce: 5,
-      // €/MWh cumac reversés au client (prix délégataire, à mettre à jour) : très modestes / autres.
-      prixMWh: { bleu: 13.8, jaune: 7, violet: 7, rose: 7 }, // prix délégataire actuel (bleu 13,8 ; autres 7). Prochainement 14,2 / 7,2
+      // Coup de pouce depuis le 11 décembre 2026 (arrêté du 8 décembre 2026), en kWh cumac.
+      coupDePouce: {
+        bleu: { coef: 5, plus: 358000, plafond: 800000 },
+        jaune: { coef: 3, plus: 358000, plafond: 800000 },
+        violet: { coef: 5, plus: 690000 },
+        rose: { coef: 5, plus: 0 }
+      },
+      // €/MWh cumac reversés au client (prix délégataire, à confirmer) : précarité 13,8 (bleu, et jaune depuis nov. 2026), classique 7.
+      prixMWh: { bleu: 13.8, jaune: 13.8, violet: 7, rose: 7 },
       etasDefaut: "haut" // nous ne posons que des machines Etas ≥ 140 %
     },
     // MaPrimeRénov' : nous montons le dossier mais elle n'est PAS déduite du reste à charge affiché (délais Anah).
@@ -30,6 +37,10 @@
     // Le Coup de pouce vise le remplacement d'une chaudière fossile : pour les autres chauffages,
     // le montant reste affiché mais signalé « à confirmer ».
     ceeChauffagesCoupDePouce: ["Chaudière gaz", "Chaudière fioul"],
+    // Offre « PAC à 1 € » (décision de Sassi, 27 déc. 2026) : affichée d'office pour ces profils, jamais pour les roses.
+    // Seulement si une chaudière gaz ou fioul est remplacée et jusqu'à 250 m² (au-delà, étude spécifique).
+    offreUnEuro: { couleurs: ["bleu", "jaune", "violet"], surfaceMax: 250 },
+    carteCadeauPartenaire: 200, // € offerts en carte cadeau au client partenaire (panneau + photos)
     // MaPrimeRénov' « par geste » : fermée aux nouvelles demandes depuis le 9 décembre 2026, donc 0 € pour une PAC seule.
     mpr: { bleu: 0, jaune: 0, violet: 0, rose: 0 },
     // Écrêtement Anah : MaPrimeRénov' + CEE ne peuvent pas dépasser ce pourcentage de la dépense TTC.
@@ -349,6 +360,7 @@
         lignes.push("Personnes au foyer : " + etat.personnes);
         lignes.push("RFR : " + (etat.rfrInconnu ? "non communiqué" : euros(etat.rfr)));
         if (local) lignes.push("Estimation site : profil " + LIBELLES[local.couleur] + " (MaPrimeRénov' par geste fermée depuis le 09/12/2026)");
+        if (local && produit() !== "Ballon thermodynamique" && offreUnEuro(local.couleur, etat.chauffage, etat.surface)) lignes.push("Offre PAC à 1 € affichée au client (remise Eco Roy à prévoir).");
       }
       lignes.push("Produit : " + produit());
 
@@ -572,8 +584,15 @@
     var fs = 1; for (var i = 0; i < f.surface[type].length; i++) { if (surf < f.surface[type][i][0]) { fs = f.surface[type][i][1]; break; } }
     var zone = zoneClimatique(info.cp);
     var kwh = f.forfait[type][info.etas || f.etasDefaut] * fs * f.zone[zone];
-    var cdp = CONFIG.ceeChauffagesCoupDePouce.indexOf(info.chauffage) >= 0 ? f.coupDePouce : 1;
-    return { montant: Math.floor(kwh * cdp / 1000 * (f.prixMWh[couleur] || 0) / 10) * 10, zone: zone, facteurSurface: fs, coupDePouce: cdp > 1 };
+    var cdp = CONFIG.ceeChauffagesCoupDePouce.indexOf(info.chauffage) >= 0 ? f.coupDePouce[couleur] : null;
+    var volume = cdp ? Math.min(kwh * cdp.coef + cdp.plus, cdp.plafond || Infinity) : kwh;
+    return { montant: Math.floor(volume / 1000 * (f.prixMWh[couleur] || 0) / 10) * 10, zone: zone, facteurSurface: fs, coupDePouce: !!cdp };
+  }
+  /** Le visiteur a-t-il droit à l'offre « PAC à 1 € » ? */
+  function offreUnEuro(couleur, chauffage, surface) {
+    var o = CONFIG.offreUnEuro;
+    return o.couleurs.indexOf(couleur) >= 0 && CONFIG.ceeChauffagesCoupDePouce.indexOf(chauffage) >= 0 &&
+      Number(String(surface || "").replace(",", ".")) <= o.surfaceMax;
   }
   function calculAides(couleur, prixTTC, mprMontant, chauffage, info) {
     var cee = couleur ? (CONFIG.cee[couleur] || 0) : 0;
@@ -590,41 +609,35 @@
       fiche: fiche, mprDeduite: !!CONFIG.mprDeduite,
       connu: !!couleur, couleur: couleur || "", cee: cee, mpr: mpr, mprBrut: mprBrut, ecrete: ecrete,
       tauxEcretement: (couleur && CONFIG.ecretement) ? CONFIG.ecretement[couleur] : null,
+      unEuro: racSignature > 1 && !!info && offreUnEuro(couleur, chauffage, info.surface),
       ceeAConfirmer: !!couleur && CONFIG.ceeChauffagesCoupDePouce.indexOf(chauffage) === -1,
       racSignature: racSignature, racFinal: CONFIG.mprDeduite ? Math.max(0, racSignature - mpr) : racSignature
     };
   }
 
   /** Tableau prix − CEE = signature − MPR = final (HTML) */
-  /** Choix « chantier vitrine » du visiteur (profils bleus, + jaunes et violets dès le 01/01/2027) : panneau + photos contre un reste à charge de 1 €. */
-  var vitrine = false;
+  /** Case « partenaire Eco Roy » (facultative) : panneau + photos contre une carte cadeau. Sans effet sur le reste à charge. */
+  var partenaire = false;
   document.addEventListener("change", function (e) {
-    if (!e.target || !e.target.classList || !e.target.classList.contains("chk-vitrine")) return;
-    vitrine = e.target.checked;
-    Array.prototype.forEach.call(document.querySelectorAll(".chk-vitrine"), function (c) { c.checked = vitrine; });
-    Array.prototype.forEach.call(document.querySelectorAll(".rac-bleu .rac-montant"), function (el) { el.textContent = vitrine ? el.getAttribute("data-vitrine") : el.getAttribute("data-normal"); });
-    Array.prototype.forEach.call(document.querySelectorAll(".rac-bleu .rac-detail"), function (el) { el.textContent = vitrine ? "toutes aides déduites + remise chantier vitrine" : "toutes aides déduites"; });
-    Array.prototype.forEach.call(document.querySelectorAll(".vitrine-ok"), function (el) { el.hidden = !vitrine; });
+    if (!e.target || !e.target.classList || !e.target.classList.contains("chk-partenaire")) return;
+    partenaire = e.target.checked;
+    Array.prototype.forEach.call(document.querySelectorAll(".chk-partenaire"), function (c) { c.checked = partenaire; });
   });
 
   function blocAides(a, prixTTC, libellePrix, sousPrix) {
     var reserve = "sous réserve d'éligibilité, de la visite technique et de l'instruction des dossiers";
-    // Chantier vitrine : profils bleus ; jaunes et violets aussi à partir du 1er janvier 2027 (décision Sassi, 11/12/2026).
-    var couleursVitrine = (new Date() >= new Date(2027, 0, 1)) ? ["bleu", "jaune", "violet"] : ["bleu"];
-    var bleu = a.connu && couleursVitrine.indexOf(a.couleur) !== -1 && a.racSignature > 1;
     var h = '<div class="bloc-aides"><h3>Votre reste à charge</h3>';
     if (a.connu) h += '<p>Toutes les aides auxquelles vous avez droit sont <strong>déduites de votre projet</strong> : vous n\'avez rien à avancer. Nous montons tout le dossier pour vous.</p>';
     h += '<dl class="devis">';
     h += '<div><dt>' + echapper(libellePrix) + ' <small>' + echapper(sousPrix) + ' · TTC, TVA ' + String(CONFIG.tva).replace(".", ",") + ' %</small></dt><dd>' + euros(prixTTC) + '</dd></div>';
     if (a.connu) {
-      var normal = euros(a.racSignature), avecVitrine = euros(1);
-      h += '<div class="total final' + (bleu ? ' rac-bleu' : '') + '"><dt>Votre reste à charge estimé <small class="rac-detail">' + (bleu && vitrine ? 'toutes aides déduites + remise chantier vitrine' : 'toutes aides déduites') + '</small></dt><dd class="rac-montant" data-normal="' + normal + '" data-vitrine="' + avecVitrine + '">' + (bleu && vitrine ? avecVitrine : normal) + '</dd></div>';
+      h += '<div class="total final"><dt>Votre reste à charge estimé <small class="rac-detail">' + (a.unEuro ? 'prime CEE et remise Eco Roy déduites' : 'toutes aides déduites') + '</small></dt><dd class="rac-montant">' + euros(a.unEuro ? 1 : a.racSignature) + '</dd></div>';
     }
     h += '</dl>';
-    if (bleu) {
-      h += '<div class="encadre encadre-vert mt-2"><label class="vitrine-choix"><input type="checkbox" class="chk-vitrine"' + (vitrine ? ' checked' : '') + '> <span><strong>Je deviens chantier vitrine Eco Roy :</strong> j\'accepte un panneau Eco Roy devant ma maison pendant les travaux et les mois qui suivent, et j\'autorise Eco Roy à utiliser les photos de mon chantier pour sa communication.</span></label>' +
-        '<p class="vitrine-ok mb-0 mt-2"' + (vitrine ? '' : ' hidden') + '><strong>Votre reste à charge passe à 1 €.</strong> Nous montons votre dossier complet et vous le signez le jour de l\'installation.</p>' +
-        '<p class="mention mb-0 mt-2">' + (couleursVitrine.length > 1 ? 'Offre réservée aux foyers aux revenus très modestes, modestes et intermédiaires' : 'Offre réservée aux foyers aux revenus très modestes') + ', en nombre limité, après visite technique. La remise figure sur votre devis.</p></div>';
+    if (a.unEuro) {
+      h += '<p class="mention mt-2 mb-0">Offre à 1 € réservée aux foyers aux revenus très modestes, modestes et intermédiaires qui remplacent une chaudière gaz ou fioul, en nombre limité, après visite technique. La remise figure sur votre devis.</p>';
+      h += '<div class="encadre encadre-vert mt-2"><label class="vitrine-choix"><input type="checkbox" class="chk-partenaire"' + (partenaire ? ' checked' : '') + '> <span><strong>Je deviens partenaire Eco Roy et je gagne une carte cadeau de ' + CONFIG.carteCadeauPartenaire + ' € :</strong> j\'accepte un panneau Eco Roy devant ma maison pendant les travaux et les mois qui suivent, et j\'autorise Eco Roy à utiliser les photos de mon chantier pour sa communication.</span></label>' +
+        '<p class="mention mb-0 mt-2">Facultatif, sans effet sur votre reste à charge. Carte remise une fois la pompe à chaleur posée, le panneau installé et les photos prises.</p></div>';
     }
     if (!a.connu) h += '<p class="mention mt-2 mb-0">Sans votre profil de revenus, les aides seront calculées par votre conseiller et déduites de ce prix.</p>';
     h += '<p class="mention mt-2 mb-0">Estimation indicative, ' + reserve + '.</p></div>';
@@ -1049,7 +1062,7 @@
       d.chauffageActuel = ctx.etat.chauffage || "";
       d.photosEnvoyees = envoyees;
       d.photosPlusTard = !!plusTard;
-      d.chantierVitrine = vitrine;
+      d.chantierVitrine = partenaire; // case « partenaire Eco Roy » : panneau + photos, carte cadeau à remettre après la pose
       var payload = base();
       payload.action = "leadDimensionnement";
       payload.prenom = ctx.prenom; payload.email = ctx.email; payload.cp = ctx.etat.cp || "";
