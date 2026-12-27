@@ -591,8 +591,8 @@
   /** Le visiteur a-t-il droit à l'offre « PAC à 1 € » ? */
   function offreUnEuro(couleur, chauffage, surface) {
     var o = CONFIG.offreUnEuro;
-    return o.couleurs.indexOf(couleur) >= 0 && CONFIG.ceeChauffagesCoupDePouce.indexOf(chauffage) >= 0 &&
-      Number(String(surface || "").replace(",", ".")) <= o.surfaceMax;
+    var m2 = Number(String(surface || "").replace(",", "."));
+    return o.couleurs.indexOf(couleur) >= 0 && CONFIG.ceeChauffagesCoupDePouce.indexOf(chauffage) >= 0 && m2 > 0 && m2 <= o.surfaceMax;
   }
   function calculAides(couleur, prixTTC, mprMontant, chauffage, info) {
     var cee = couleur ? (CONFIG.cee[couleur] || 0) : 0;
@@ -627,17 +627,21 @@
   function blocAides(a, prixTTC, libellePrix, sousPrix) {
     var reserve = "sous réserve d'éligibilité, de la visite technique et de l'instruction des dossiers";
     var h = '<div class="bloc-aides"><h3>Votre reste à charge</h3>';
-    if (a.connu) h += '<p>Toutes les aides auxquelles vous avez droit sont <strong>déduites de votre projet</strong> : vous n\'avez rien à avancer. Nous montons tout le dossier pour vous.</p>';
+    if (a.connu) h += '<p>La prime CEE est <strong>déduite de votre devis</strong> : vous ne l\'avancez pas. Nous montons le dossier pour vous.</p>';
     h += '<dl class="devis">';
     h += '<div><dt>' + echapper(libellePrix) + ' <small>' + echapper(sousPrix) + ' · TTC, TVA ' + String(CONFIG.tva).replace(".", ",") + ' %</small></dt><dd>' + euros(prixTTC) + '</dd></div>';
     if (a.connu) {
+      if (a.unEuro) {
+        h += '<div><dt>Prime CEE estimée</dt><dd>− ' + euros(a.cee) + '</dd></div>';
+        h += '<div><dt>Remise commerciale Eco Roy</dt><dd>− ' + euros(a.racSignature - 1) + '</dd></div>';
+      }
       h += '<div class="total final"><dt>Votre reste à charge estimé <small class="rac-detail">' + (a.unEuro ? 'prime CEE et remise Eco Roy déduites' : 'toutes aides déduites') + '</small></dt><dd class="rac-montant">' + euros(a.unEuro ? 1 : a.racSignature) + '</dd></div>';
     }
     h += '</dl>';
     if (a.unEuro) {
-      h += '<p class="mention mt-2 mb-0">Offre à 1 € réservée aux foyers aux revenus très modestes, modestes et intermédiaires qui remplacent une chaudière gaz ou fioul, en nombre limité, après visite technique. La remise figure sur votre devis.</p>';
-      h += '<div class="encadre encadre-vert mt-2"><label class="vitrine-choix"><input type="checkbox" class="chk-partenaire"' + (partenaire ? ' checked' : '') + '> <span><strong>Je deviens partenaire Eco Roy et je gagne une carte cadeau de ' + CONFIG.carteCadeauPartenaire + ' € :</strong> j\'accepte un panneau Eco Roy devant ma maison pendant les travaux et les mois qui suivent, et j\'autorise Eco Roy à utiliser les photos de mon chantier pour sa communication.</span></label>' +
-        '<p class="mention mb-0 mt-2">Facultatif, sans effet sur votre reste à charge. Carte remise une fois la pompe à chaleur posée, le panneau installé et les photos prises.</p></div>';
+      h += '<p class="mention mt-2 mb-0">Offre à 1 € TTC réservée aux foyers aux revenus très modestes, modestes et intermédiaires (plafonds de l\'Anah), pour une résidence principale de plus de 2 ans et de ' + CONFIG.offreUnEuro.surfaceMax + ' m² au plus, en remplacement d\'une chaudière individuelle gaz ou fioul, sans demande MaPrimeRénov\' déposée pour cette pompe à chaleur. Offre en nombre limité, sous réserve de la visite technique et de l\'accord de prime CEE. La prime et la remise Eco Roy figurent sur votre devis.</p>';
+      h += '<div class="encadre encadre-vert mt-2"><label class="vitrine-choix"><input type="checkbox" class="chk-partenaire"' + (partenaire ? ' checked' : '') + '> <span><strong>Je participe à la communication d\'Eco Roy et je reçois une carte cadeau de ' + CONFIG.carteCadeauPartenaire + ' € :</strong> j\'accepte un panneau Eco Roy devant ma maison pendant les travaux et jusqu\'à 2 mois après, et l\'utilisation de photos de mon chantier, sans nom, adresse ni visage, sur le site, les réseaux sociaux et les publicités d\'Eco Roy.</span></label>' +
+        '<p class="mention mb-0 mt-2">Facultatif, sans effet sur votre reste à charge ni sur vos aides. Un accord écrit séparé est signé avant la pose. Vous pouvez retirer votre accord pour les photos à tout moment en écrivant à contact@roy-consulting.com. Carte remise une fois la pompe à chaleur posée, le panneau installé et les photos prises.</p></div>';
     }
     if (!a.connu) h += '<p class="mention mt-2 mb-0">Sans votre profil de revenus, les aides seront calculées par votre conseiller et déduites de ce prix.</p>';
     h += '<p class="mention mt-2 mb-0">Estimation indicative, ' + reserve + '.</p></div>';
