@@ -30,8 +30,8 @@
     // Le Coup de pouce vise le remplacement d'une chaudière fossile : pour les autres chauffages,
     // le montant reste affiché mais signalé « à confirmer ».
     ceeChauffagesCoupDePouce: ["Chaudière gaz", "Chaudière fioul"],
-    // MaPrimeRénov' forfait PAC air/eau (€), versée par l'Anah après les travaux.
-    mpr: { bleu: 5000, jaune: 4000, violet: 3000, rose: 0 },
+    // MaPrimeRénov' « par geste » : fermée aux nouvelles demandes depuis le 9 décembre 2026, donc 0 € pour une PAC seule.
+    mpr: { bleu: 0, jaune: 0, violet: 0, rose: 0 },
     // Écrêtement Anah : MaPrimeRénov' + CEE ne peuvent pas dépasser ce pourcentage de la dépense TTC.
     // MaPrimeRénov' est réduite d'autant. Mettre ecretement: null pour désactiver.
     ecretement: { bleu: 0.90, jaune: 0.75, violet: 0.60, rose: 0.40 },
@@ -348,7 +348,7 @@
         lignes.push("Code postal : " + etat.cp + (estIdf(etat.cp) ? " (Île-de-France)" : ""));
         lignes.push("Personnes au foyer : " + etat.personnes);
         lignes.push("RFR : " + (etat.rfrInconnu ? "non communiqué" : euros(etat.rfr)));
-        if (local) lignes.push("Estimation site : profil " + LIBELLES[local.couleur] + ", aide MPR indicative " + euros(local.aide));
+        if (local) lignes.push("Estimation site : profil " + LIBELLES[local.couleur] + " (MaPrimeRénov' par geste fermée depuis le 09/12/2026)");
       }
       lignes.push("Produit : " + produit());
 
@@ -384,8 +384,9 @@
       var local = calculLocal();
       var couleurServeur = reponse && typeof reponse.couleur === "string" ? reponse.couleur.toLowerCase().trim() : "";
       var couleur = LIBELLES[couleurServeur] ? couleurServeur : (local ? local.couleur : "");
-      var aide = (reponse && typeof reponse.aideMPR === "number") ? reponse.aideMPR : (couleur ? AIDE_PAC[couleur] : null);
-      var mprPossible = !collectif && etat.statut !== "Locataire" && etat.age === "oui";
+      // Le CRM peut encore renvoyer un montant MaPrimeRénov' (aideMPR) : il est ignoré, l'aide « par geste » est fermée.
+      var aide = couleur ? AIDE_PAC[couleur] : 0;
+      var mprPossible = aide > 0 && etat.statut !== "Locataire" && etat.age === "oui";
 
       var html = "";
       html += '<h2 tabindex="-1" id="res-titre">Merci ' + echapper(document.getElementById("f-prenom").value.trim()) + ', votre demande est bien enregistrée.</h2>';
@@ -394,18 +395,15 @@
       if (collectif) {
         html += '<div class="alerte alerte-info"><p class="mb-0">Avec un chauffage collectif, une pompe à chaleur individuelle n\'est pas adaptée. Votre conseiller fera le point avec vous sur les autres solutions possibles.</p></div>';
       } else if (couleur) {
-        html += '<div class="resultat-couleur c-' + couleur + '"><span class="disque" aria-hidden="true"></span><div><span class="mention">Votre profil MaPrimeRénov\' estimé</span><strong>' + LIBELLES[couleur] + '</strong><span class="mention">' + DESCRIPTIONS[couleur] + '</span></div></div>';
+        html += '<div class="resultat-couleur c-' + couleur + '"><span class="disque" aria-hidden="true"></span><div><span class="mention">Votre profil de revenus estimé</span><strong>' + LIBELLES[couleur] + '</strong><span class="mention">' + DESCRIPTIONS[couleur] + '</span></div></div>';
         if (produit() === "Ballon thermodynamique") {
           html += '<p>Pour un <strong>ballon thermodynamique</strong>, le montant des aides dépend de votre profil et de l\'équipement retenu : votre conseiller vous le précisera lors de l\'appel.</p>';
         } else {
-          // Étape A — « Vos aides » : CEE déduite du devis + MaPrimeRénov' versée après travaux
-          if (!mprPossible) {
-            html += '<p>' + (etat.statut === "Locataire"
-              ? "MaPrimeRénov' est demandée par le propriétaire du logement : elle n'est pas comptée ci-dessous. Votre conseiller vous expliquera comment l'impliquer."
-              : "MaPrimeRénov' est réservée aux logements construits depuis plus de 15 ans : elle n'est pas comptée ci-dessous. La prime CEE peut en revanche s'appliquer.") + '</p>';
-          } else if (!(aide > 0)) {
-            html += '<p>Au-delà des plafonds de revenus, MaPrimeRénov\' ne finance pas l\'installation d\'une PAC seule, mais la <strong>prime CEE</strong> reste accessible pour réduire votre reste à charge.</p>';
+          // Étape A — « Vos aides » : CEE déduite du devis
+          if (etat.statut === "Locataire") {
+            html += '<p>Le remplacement du chauffage se décide avec le propriétaire du logement. Votre conseiller vous expliquera comment l\'impliquer.</p>';
           }
+          html += '<p>MaPrimeRénov\' n\'accepte plus de nouvelle demande pour une pompe à chaleur installée seule depuis le 9 décembre 2026 : l\'estimation ci-dessous compte seulement la <strong>prime CEE</strong>.</p>';
           var pre = dimensionner(prelimDimensionnement());
           var aidesA = calculAides(couleur, pre.prixTTC, mprPossible ? aide : 0, etat.chauffage, { surface: etat.surface, cp: etat.cp, habitat: etat.habitat });
           html += blocAides(aidesA, pre.prixTTC,
@@ -419,7 +417,7 @@
       if (tunnelPossible) {
         html += '<div class="cta-tunnel"><h3>Recevez votre pré-devis en 2 minutes</h3><p>6 questions sur votre maison pour calculer la puissance adaptée : un technicien RGE valide votre note et vous recevez votre devis définitif par e-mail.</p><button type="button" class="btn btn-principal" id="btn-dimensionnement">Calculer ma PAC et mon pré-devis</button></div>';
       }
-      html += '<p class="mention">Estimation indicative, sous réserve d\'éligibilité, de la visite technique et de l\'instruction des dossiers par l\'Anah et le délégataire CEE. Barèmes au 1<sup>er</sup> janvier 2026, susceptibles d\'évoluer.</p>';
+      html += '<p class="mention">Estimation indicative, sous réserve d\'éligibilité, de la visite technique et de l\'instruction du dossier par le délégataire CEE. Barèmes au 1<sup>er</sup> janvier 2026, susceptibles d\'évoluer.</p>';
       html += '<div class="actions mt-2"><a class="btn btn-vert" href="aides-renovation-2026.html">Comprendre les aides 2026</a><a class="btn btn-contour" href="tel:+33972149162">Appeler le ' + TEL_AFFICHE + '</a></div>';
 
       ecranResultat.innerHTML = html;
