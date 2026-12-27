@@ -278,7 +278,12 @@ a.carte:hover h3 { color: var(--vert); }
 .encadre-vert { background: var(--vert-pale); border-left-color: var(--vert); }
 .mention { font-size: .86rem; color: var(--encre-2); line-height: 1.55; }
 .mention-credit { font-size: 1.35rem; font-weight: 800; line-height: 1.35; color: var(--encre); margin: 14px 0; }
-.titre-alma { font-size: 1.15rem; }
+.titre-alma, .titre-financement { font-size: 1.15rem; }
+.carte .mention-credit { font-size: 1.25rem; }
+.atouts { margin-bottom: 28px; }
+#financement { scroll-margin-top: 40px; }
+#plusieurs-fois { scroll-margin-top: 90px; }
+.heros-garanties + .actions { margin-top: 24px; }
 
 /* Réassurance */
 .reassurance { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
@@ -553,7 +558,7 @@ html[data-palette="soleil-off"] { --titre: #102a43; --encre: #1c2b39; --encre-2:
 .ha-photos:hover strong { color: var(--vert); }
 .marques { margin: 6px 0 0; color: var(--encre-2); font-size: .98rem; }
 .marques strong { color: var(--encre); font-weight: 700; }
-@media (max-width: 719px) { .heros-accueil .heros-garanties, .heros-accueil .ha-photos { display: none; } }
+@media (max-width: 719px) { .heros-accueil .ha-photos { display: none; } }
 
 /* ---------- Encart officiel France Rénov' (charte 2026 : haut de page, >= 150 px, pleine largeur mobile, cliquable) ---------- */
 .fr-encart { background: #fff; padding: 16px 0; }
