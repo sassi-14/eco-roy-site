@@ -1,0 +1,33 @@
+# Signale à Bing (et aux autres moteurs IndexNow) les pages modifiées à chaque mise en ligne.
+# La clé est publique par principe : elle doit être lisible à la racine du site.
+name: IndexNow
+on:
+  push:
+    branches: [main]
+    paths: ['*.html']
+permissions:
+  contents: read
+jobs:
+  signaler:
+    runs-on: ubuntu-latest
+    env:
+      CLE: 7c1e4f0b9a5d4c3e8f2a6b7d9c0e1f34
+      AVANT: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Envoyer les pages modifiées
+        run: |
+          # Laisse le temps à GitHub Pages de publier.
+          sleep 180
+          git diff --name-only "$AVANT" "$GITHUB_SHA" -- '*.html' > pages.txt
+          # Seules les pages du sitemap sont envoyées (pas l'espace client ni la 404).
+          sed 's#^index\.html$##; s#^#https://eco-roy.fr/#' pages.txt | sort -u > urls.txt
+          grep -o '<loc>[^<]*' sitemap.xml | sed 's/<loc>//' | sort -u > sitemap.txt
+          comm -12 urls.txt sitemap.txt > envoi.txt
+          if [ ! -s envoi.txt ]; then echo "Aucune page à signaler"; exit 0; fi
+          jq -Rn --arg cle "$CLE" '{host: "eco-roy.fr", key: $cle, urlList: [inputs]}' envoi.txt > corps.json
+          cat corps.json
+          curl --fail-with-body -sS --retry 3 -H 'Content-Type: application/json; charset=utf-8' \
+            --data @corps.json https://api.indexnow.org/indexnow
