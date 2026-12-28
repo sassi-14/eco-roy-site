@@ -42,7 +42,7 @@ a:hover { color: var(--vert-fonce); }
 h1, h2, h3 { font-family: var(--f-titre); color: var(--titre); line-height: 1.12; text-wrap: balance; }
 h1 { font-size: clamp(2.05rem, 4.6vw, 3.25rem); font-weight: 780; letter-spacing: -.028em; margin: 0 0 .5em; }
 h2 { font-size: clamp(1.55rem, 3vw, 2.2rem); font-weight: 750; letter-spacing: -.022em; margin: 0 0 .55em; }
-h3 { font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; margin: 0 0 .4em; }
+h3, .titre-carte { font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; margin: 0 0 .4em; }
 h1 em, h2 em { font-style: normal; }
 p { margin: 0 0 1em; }
 ul, ol { padding-left: 1.2em; }
