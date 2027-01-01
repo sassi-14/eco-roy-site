@@ -84,19 +84,19 @@
   };
 
   /* ------------------------------------------------------------------
-     Barèmes MaPrimeRénov' 2026 (Anah, janvier 2026) — RFR ≤ plafond
+     Plafonds de revenus 2027 (circulaire Anah du 23 nov. 2026, mêmes plafonds pour les CEE) — RFR ≤ plafond
      [1, 2, 3, 4, 5 personnes, par personne supplémentaire]
   ------------------------------------------------------------------ */
   var PLAFONDS = {
     idf: {
-      bleu: [24031, 35270, 42357, 49455, 56580, 7116],
-      jaune: [29253, 42933, 51564, 60208, 68877, 8663],
-      violet: [40851, 60051, 71846, 84562, 96817, 12257]
+      bleu: [24771, 36367, 43662, 50979, 58323, 7335],
+      jaune: [30154, 44256, 53153, 62063, 70999, 8930],
+      violet: [42109, 61901, 74059, 87167, 99799, 12635]
     },
     horsIdf: {
-      bleu: [17363, 25393, 30540, 35676, 40835, 5151],
-      jaune: [22259, 32553, 39148, 45735, 52348, 6598],
-      violet: [31185, 45842, 55196, 64550, 73907, 9357]
+      bleu: [17898, 26175, 31481, 36775, 42093, 5310],
+      jaune: [22945, 33556, 40354, 47144, 53961, 6802],
+      violet: [32146, 47255, 56896, 66539, 76184, 9646]
     }
   };
   var AIDE_PAC = CONFIG.mpr;
@@ -395,7 +395,8 @@
       var collectif = !horsCollectif();
       var local = calculLocal();
       var couleurServeur = reponse && typeof reponse.couleur === "string" ? reponse.couleur.toLowerCase().trim() : "";
-      var couleur = LIBELLES[couleurServeur] ? couleurServeur : (local ? local.couleur : "");
+      // Le calcul du site passe d'abord : le CRM peut garder les plafonds de l'année précédente.
+      var couleur = local ? local.couleur : (LIBELLES[couleurServeur] ? couleurServeur : "");
       // Le CRM peut encore renvoyer un montant MaPrimeRénov' (aideMPR) : il est ignoré, l'aide « par geste » est fermée.
       var aide = couleur ? AIDE_PAC[couleur] : 0;
       var mprPossible = aide > 0 && etat.statut !== "Locataire" && etat.age === "oui";
@@ -429,8 +430,8 @@
       if (tunnelPossible) {
         html += '<div class="cta-tunnel"><h3>Recevez votre pré-devis en 2 minutes</h3><p>6 questions sur votre maison pour calculer la puissance adaptée : un technicien RGE valide votre note et vous recevez votre devis définitif par e-mail.</p><button type="button" class="btn btn-principal" id="btn-dimensionnement">Calculer ma PAC et mon pré-devis</button></div>';
       }
-      html += '<p class="mention">Estimation indicative, sous réserve d\'éligibilité, de la visite technique et de l\'instruction du dossier par le délégataire CEE. Barèmes au 1<sup>er</sup> janvier 2026, susceptibles d\'évoluer.</p>';
-      html += '<div class="actions mt-2"><a class="btn btn-vert" href="aides-renovation-2026.html">Comprendre les aides 2026</a><a class="btn btn-contour" href="tel:+33972149162">Appeler le ' + TEL_AFFICHE + '</a></div>';
+      html += '<p class="mention">Estimation indicative, sous réserve d\'éligibilité, de la visite technique et de l\'instruction du dossier par le délégataire CEE. Barèmes au 1<sup>er</sup> janvier 2027, susceptibles d\'évoluer.</p>';
+      html += '<div class="actions mt-2"><a class="btn btn-vert" href="aides-renovation-2026.html">Comprendre les aides</a><a class="btn btn-contour" href="tel:+33972149162">Appeler le ' + TEL_AFFICHE + '</a></div>';
 
       ecranResultat.innerHTML = html;
       if (tunnelPossible) {
